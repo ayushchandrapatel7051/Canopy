@@ -46,6 +46,20 @@ class ArchiveTest(unittest.TestCase):
                 self.assertEqual(live["hotspots"], self.bundle["observations"][date[:4]])
                 self.assertEqual(live["weather"], day["frame"]["weather"])
 
+    def test_dataset_pages_cover_the_archive_in_date_order(self):
+        dates = self.atlas.dates
+        for start in range(0, len(dates), 100):
+            page = start // 100 + 1
+            path = "/api/dataset" if page == 1 else f"/api/dataset?page={page}"
+            status, _, body = self.atlas.route(path)
+            with self.subTest(page=page):
+                self.assertEqual(status, 200)
+                expected = [dict(date=date, **self.bundle["days"][date]["frame"]["weather"])
+                            for date in dates[start:start + 100]]
+                self.assertEqual(json.loads(body), dict(page=page, page_size=100, total=len(dates), rows=expected))
+        for invalid in ("", "0", "1.5", "9999", "1&page=2"):
+            self.assertEqual(self.atlas.route(f"/api/dataset?page={invalid}")[0], 400)
+
     def test_routes_reject_unavailable_dates_and_paths(self):
         for path in ("/api/frame", "/api/scores?date=2025-06-01", "/api/frame?date=bad"):
             self.assertEqual(self.atlas.route(path)[0], 400)

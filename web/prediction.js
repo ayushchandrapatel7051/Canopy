@@ -44,21 +44,13 @@ async function scorePrediction(steps, signal) {
 function setPredictionView(enabled) {
   if (predictionView === enabled || !catalog) return;
   predictionView = enabled;
-  history.replaceState(null, "", enabled ? "#forecast" : location.pathname + location.search);
   pending?.abort();
   clearTimeout(seasonTimer);
   pauseForecast();
-  get("archive-tab").setAttribute("aria-pressed", String(!enabled));
-  get("prediction-tab").setAttribute("aria-pressed", String(enabled));
-  get("archive-controls").hidden = enabled;
-  get("prediction-controls").hidden = !enabled;
   get("season").hidden = enabled || !seasonDates.length;
   get("fire-layer-control").hidden = enabled;
   get("detection-summary").hidden = enabled;
   get("prediction-note").hidden = !enabled;
-  get("location-summary").textContent = enabled ? "Weather-driven wildfire susceptibility outlook" : "Historical wildfire susceptibility across the study landscape";
-  get("about-label").textContent = enabled ? "About the model" : "About this data";
-  get("about-title").textContent = get("about-label").textContent;
   get("map-heading").textContent = enabled ? "Prediction map" : "Landscape map";
   get("map-subtitle").textContent = enabled ? "Weather-adjusted susceptibility · 0–100" : "Relative susceptibility and annual fire detections";
   if (enabled) {
@@ -289,8 +281,6 @@ async function runScenario(event) {
 }
 
 function initializePrediction() {
-  get("archive-tab").addEventListener("click", () => setPredictionView(false));
-  get("prediction-tab").addEventListener("click", () => setPredictionView(true));
   get("forecast-mode").addEventListener("click", () => {
     predictionMode = "forecast";
     renderPredictionMode();

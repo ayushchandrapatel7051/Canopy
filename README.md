@@ -30,6 +30,7 @@ Keep the terminal running and open the local address printed by the server. Live
 | View | What it shows | How to use it |
 | --- | --- | --- |
 | **Archive** | Daily susceptibility under archived weather, with detected hotspot cells for the selected year | Pick a date or scrub the fuel-moisture chart. Toggle terrain, susceptibility and detections. |
+| **Dataset** | Daily archive weather and fuel moisture in date order | Use **Previous** and **Next** to browse 100 records at a time. The `#dataset` URL fragment opens this view directly. |
 | **Forecast → Weather forecast** | Today and the next four days, each scored at 14:00 IST to match the archive and moisture training hour | Select a day or press **Play**. The `#forecast` URL fragment opens this view directly. When the first live fetch fails, Canopy loads a labelled example outlook. |
 | **Forecast → Custom scenario** | A newly scored map for your temperature, humidity, wind and rainfall | Enter weather and select **Run scenario**. Leave fuel moisture blank to estimate it. **Use archive weather** copies the selected archive day's conditions. |
 

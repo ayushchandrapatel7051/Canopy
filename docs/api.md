@@ -9,6 +9,7 @@ The server binds to `127.0.0.1:8765` by default and serves the browser app at `/
 | Method and path | Response |
 | --- | --- |
 | `GET /api/catalog` | JSON with grid geometry, available dates, the default date, the archive moisture series, model metadata, landmarks and sources. The moisture series follows the same order as `dates`. |
+| `GET /api/dataset?page=1` | JSON with `page`, `page_size` (100), `total` and `rows`. Each row contains the date and archived weather fields. Rows are ordered by date, oldest first. `page` defaults to 1. |
 | `GET /api/frame?date=YYYY-MM-DD` | JSON with date, backend, archived weather, summary statistics, annual hotspot coordinates and a `score_url`. |
 | `GET /api/scores?date=YYYY-MM-DD` | Binary archive score raster. |
 | `GET /api/terrain/elevation` | Binary elevation raster. |
@@ -16,7 +17,7 @@ The server binds to `127.0.0.1:8765` by default and serves the browser app at `/
 | `GET /api/forecast-weather` | JSON with `source`, UTC `fetched_at` and five `frames`, one per day at 14:00 IST. Each frame has `day`, a relative `hours` offset, `past`, an ISO timestamp in IST and a `weather` object. |
 | `POST /api/predict` | JSON with a `frames` array in input order. Each frame has `backend`, normalized `weather`, `stats` and base64-encoded `pixels`. |
 
-Archive routes require a date present in the catalog. Hotspots are zero-based `[row, col]` pairs for the selected year. Backend values from the server are `cpu` or `cuda`.
+The frame and scores routes require a date present in the catalog. Hotspots are zero-based `[row, col]` pairs for the selected year. Backend values from the server are `cpu` or `cuda`.
 
 ## Score a custom scenario
 

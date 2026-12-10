@@ -83,6 +83,19 @@ window.canopyFetch = async function(path, options = {}) {
   options.signal?.throwIfAborted();
   const url = new URL(path, "https://atlas.invalid");
   if (url.pathname === "/api/catalog") return Response.json(data.catalog);
+  if (url.pathname === "/api/dataset") {
+    const dates = data.catalog.dates;
+    const pageSize = 100;
+    const pages = url.searchParams.getAll("page");
+    const value = pages[0] ?? "1";
+    const page = Number(value);
+    if (pages.length > 1 || !/^[1-9][0-9]*$/.test(value) || page > Math.ceil(dates.length / pageSize)) {
+      return Response.json({ error: "Select an available dataset page." }, { status: 400 });
+    }
+    const start = (page - 1) * pageSize;
+    const rows = dates.slice(start, start + pageSize).map(date => ({ date, ...data.days[date].frame.weather }));
+    return Response.json({ page, page_size: pageSize, total: dates.length, rows });
+  }
   if (url.pathname === "/api/predict") {
     let scenarios;
     try {

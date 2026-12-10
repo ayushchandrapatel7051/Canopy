@@ -73,6 +73,24 @@ select { height: 34px; min-width: 96px; padding: 0 28px 0 10px; border: 1px soli
 .segmented button { height: 30px; padding: 0 12px; border: 0; border-radius: 3px; background: none; color: var(--muted); font-size: 13px; font-weight: 500; }
 .segmented button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 
+/* Archive dataset */
+.dataset-panel { border: 1px solid var(--line); background: var(--surface); }
+.dataset-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; }
+.dataset-toolbar h2 { font-size: 15px; font-weight: 600; }
+.dataset-toolbar .status { margin-top: 2px; }
+.dataset-pagination { display: flex; gap: 8px; margin-left: auto; }
+.dataset-pagination span { display: flex; }
+.dataset-table-scroll { max-height: min(65vh, 54rem); overflow: auto; border-top: 1px solid var(--line); }
+.dataset-table-scroll:focus-visible { outline-offset: -2px; }
+.dataset-panel table { width: 100%; border-spacing: 0; white-space: nowrap; }
+.dataset-panel th, .dataset-panel td { padding: 9px 16px; border-bottom: 1px solid var(--line); text-align: right; }
+.dataset-panel th:first-child { text-align: left; }
+.dataset-panel thead th { position: sticky; top: 0; background: var(--bg); color: var(--ink-2); font-size: 12px; font-weight: 600; }
+.dataset-panel tbody { font: 12px var(--mono); }
+.dataset-panel tbody th { font-weight: 500; }
+.dataset-panel tbody tr:nth-child(even) { background: #fafaf9; }
+.dataset-panel tbody tr:last-child > * { border-bottom: 0; }
+
 /* Workspace */
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
 .map-panel { min-width: 0; border: 1px solid var(--line); background: var(--surface); }
@@ -175,7 +193,7 @@ select { height: 34px; min-width: 96px; padding: 0 28px 0 10px; border: 1px soli
 
 .page-footer { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 28px; padding: 16px 0 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .page-footer span:first-child { color: var(--ink); font-weight: 600; }
-.page-footer span:last-child { margin-left: auto; }
+#footer-model-note { margin-left: auto; }
 
 dialog { width: min(620px, calc(100% - 32px)); max-height: 85vh; padding: 0; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--ink); }
 dialog::backdrop { background: #0b0d0fb3; }
@@ -200,7 +218,8 @@ dialog::backdrop { background: #0b0d0fb3; }
   .workspace:has(.scenario-card:not([hidden])) .rail-section + .rail-section { border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 640px) {
-  .topbar { gap: 18px; padding: 0 16px; }
+  .topbar { gap: 12px; padding: 0 12px; }
+  .view-tabs { gap: 12px; }
   main { padding: 18px 16px 0; }
   .map { height: 72vw; min-height: 320px; }
   .rail { grid-template-columns: 1fr; }
@@ -211,5 +230,5 @@ dialog::backdrop { background: #0b0d0fb3; }
   .forecast-steps button { grid-template-columns: 1fr; padding: 8px 6px 10px; }
   .forecast-steps .step-weather { display: none; }
   .forecast-steps strong { font-size: 16px; }
-  .page-footer span:last-child { margin-left: 0; }
+  #footer-model-note { margin-left: 0; }
 }

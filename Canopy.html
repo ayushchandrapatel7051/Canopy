@@ -80,6 +80,24 @@ select { height: 34px; min-width: 96px; padding: 0 28px 0 10px; border: 1px soli
 .segmented button { height: 30px; padding: 0 12px; border: 0; border-radius: 3px; background: none; color: var(--muted); font-size: 13px; font-weight: 500; }
 .segmented button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 
+/* Archive dataset */
+.dataset-panel { border: 1px solid var(--line); background: var(--surface); }
+.dataset-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; }
+.dataset-toolbar h2 { font-size: 15px; font-weight: 600; }
+.dataset-toolbar .status { margin-top: 2px; }
+.dataset-pagination { display: flex; gap: 8px; margin-left: auto; }
+.dataset-pagination span { display: flex; }
+.dataset-table-scroll { max-height: min(65vh, 54rem); overflow: auto; border-top: 1px solid var(--line); }
+.dataset-table-scroll:focus-visible { outline-offset: -2px; }
+.dataset-panel table { width: 100%; border-spacing: 0; white-space: nowrap; }
+.dataset-panel th, .dataset-panel td { padding: 9px 16px; border-bottom: 1px solid var(--line); text-align: right; }
+.dataset-panel th:first-child { text-align: left; }
+.dataset-panel thead th { position: sticky; top: 0; background: var(--bg); color: var(--ink-2); font-size: 12px; font-weight: 600; }
+.dataset-panel tbody { font: 12px var(--mono); }
+.dataset-panel tbody th { font-weight: 500; }
+.dataset-panel tbody tr:nth-child(even) { background: #fafaf9; }
+.dataset-panel tbody tr:last-child > * { border-bottom: 0; }
+
 /* Workspace */
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
 .map-panel { min-width: 0; border: 1px solid var(--line); background: var(--surface); }
@@ -182,7 +200,7 @@ select { height: 34px; min-width: 96px; padding: 0 28px 0 10px; border: 1px soli
 
 .page-footer { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 28px; padding: 16px 0 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .page-footer span:first-child { color: var(--ink); font-weight: 600; }
-.page-footer span:last-child { margin-left: auto; }
+#footer-model-note { margin-left: auto; }
 
 dialog { width: min(620px, calc(100% - 32px)); max-height: 85vh; padding: 0; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--ink); }
 dialog::backdrop { background: #0b0d0fb3; }
@@ -207,7 +225,8 @@ dialog::backdrop { background: #0b0d0fb3; }
   .workspace:has(.scenario-card:not([hidden])) .rail-section + .rail-section { border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 640px) {
-  .topbar { gap: 18px; padding: 0 16px; }
+  .topbar { gap: 12px; padding: 0 12px; }
+  .view-tabs { gap: 12px; }
   main { padding: 18px 16px 0; }
   .map { height: 72vw; min-height: 320px; }
   .rail { grid-template-columns: 1fr; }
@@ -218,7 +237,7 @@ dialog::backdrop { background: #0b0d0fb3; }
   .forecast-steps button { grid-template-columns: 1fr; padding: 8px 6px 10px; }
   .forecast-steps .step-weather { display: none; }
   .forecast-steps strong { font-size: 16px; }
-  .page-footer span:last-child { margin-left: 0; }
+  #footer-model-note { margin-left: 0; }
 }
 </style>
   
@@ -230,6 +249,7 @@ dialog::backdrop { background: #0b0d0fb3; }
     <nav class="view-tabs" aria-label="Views">
       <button id="archive-tab" type="button" aria-pressed="true">Archive</button>
       <button id="prediction-tab" type="button" aria-pressed="false" disabled>Forecast</button>
+      <button id="dataset-tab" type="button" aria-pressed="false" aria-controls="dataset-panel">Dataset</button>
     </nav>
     <button class="text-button about-button" type="button" id="about-button"><span id="about-label">About this data</span></button>
   </header>
@@ -255,7 +275,7 @@ dialog::backdrop { background: #0b0d0fb3; }
       <div class="toolbar-end"><span class="status" id="prediction-status" role="status"></span><button type="button" class="button" id="refresh-forecast" data-icon="refresh">Refresh</button></div>
     </div>
 
-    <div class="workspace">
+    <div class="workspace" id="map-workspace">
       <section class="map-panel" aria-labelledby="map-heading">
         <div class="panel-heading">
           <h2 id="map-heading">Landscape map</h2>
@@ -338,7 +358,32 @@ dialog::backdrop { background: #0b0d0fb3; }
         </section>
       </aside>
     </div>
-    <footer class="page-footer"><span>Canopy</span><span id="footer-detail">Historical wildfire analysis</span><span>Index values are relative, not fire probabilities.</span></footer>
+    <section class="dataset-panel" id="dataset-panel" aria-labelledby="dataset-heading" hidden>
+      <div class="dataset-toolbar">
+        <div><h2 id="dataset-heading">Archive dataset</h2><p class="status" id="dataset-status" role="status"></p></div>
+        <button type="button" class="button" id="dataset-retry" hidden>Retry</button>
+        <nav class="dataset-pagination" aria-label="Dataset pagination">
+          <button class="button" id="dataset-previous" type="button" aria-label="Previous page" data-icon="left" disabled>Previous</button>
+          <button class="button" id="dataset-next" type="button" aria-label="Next page" disabled>Next<span data-icon="right" aria-hidden="true"></span></button>
+        </nav>
+      </div>
+      <div class="dataset-table-scroll" id="dataset-table-scroll" role="region" aria-label="Archived daily weather records" tabindex="0">
+        <table aria-labelledby="dataset-heading">
+          <thead><tr>
+            <th scope="col">Date</th>
+            <th scope="col">Temperature (°C)</th>
+            <th scope="col">Relative humidity (%)</th>
+            <th scope="col">Wind speed (m/s)</th>
+            <th scope="col">Wind direction (°)</th>
+            <th scope="col">Rain, 24 h (mm)</th>
+            <th scope="col">Rain, 7 d (mm)</th>
+            <th scope="col">Fuel moisture (%)</th>
+          </tr></thead>
+          <tbody id="dataset-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <footer class="page-footer"><span>Canopy</span><span id="footer-detail">Historical wildfire analysis</span><span id="footer-model-note">Index values are relative, not fire probabilities.</span></footer>
   </main>
 
   <dialog id="about-dialog" aria-labelledby="about-title">
@@ -432,6 +477,19 @@ window.canopyFetch = async function(path, options = {}) {
   options.signal?.throwIfAborted();
   const url = new URL(path, "https://atlas.invalid");
   if (url.pathname === "/api/catalog") return Response.json(data.catalog);
+  if (url.pathname === "/api/dataset") {
+    const dates = data.catalog.dates;
+    const pageSize = 100;
+    const pages = url.searchParams.getAll("page");
+    const value = pages[0] ?? "1";
+    const page = Number(value);
+    if (pages.length > 1 || !/^[1-9][0-9]*$/.test(value) || page > Math.ceil(dates.length / pageSize)) {
+      return Response.json({ error: "Select an available dataset page." }, { status: 400 });
+    }
+    const start = (page - 1) * pageSize;
+    const rows = dates.slice(start, start + pageSize).map(date => ({ date, ...data.days[date].frame.weather }));
+    return Response.json({ page, page_size: pageSize, total: dates.length, rows });
+  }
   if (url.pathname === "/api/predict") {
     let scenarios;
     try {
@@ -512,21 +570,13 @@ async function scorePrediction(steps, signal) {
 function setPredictionView(enabled) {
   if (predictionView === enabled || !catalog) return;
   predictionView = enabled;
-  history.replaceState(null, "", enabled ? "#forecast" : location.pathname + location.search);
   pending?.abort();
   clearTimeout(seasonTimer);
   pauseForecast();
-  get("archive-tab").setAttribute("aria-pressed", String(!enabled));
-  get("prediction-tab").setAttribute("aria-pressed", String(enabled));
-  get("archive-controls").hidden = enabled;
-  get("prediction-controls").hidden = !enabled;
   get("season").hidden = enabled || !seasonDates.length;
   get("fire-layer-control").hidden = enabled;
   get("detection-summary").hidden = enabled;
   get("prediction-note").hidden = !enabled;
-  get("location-summary").textContent = enabled ? "Weather-driven wildfire susceptibility outlook" : "Historical wildfire susceptibility across the study landscape";
-  get("about-label").textContent = enabled ? "About the model" : "About this data";
-  get("about-title").textContent = get("about-label").textContent;
   get("map-heading").textContent = enabled ? "Prediction map" : "Landscape map";
   get("map-subtitle").textContent = enabled ? "Weather-adjusted susceptibility · 0–100" : "Relative susceptibility and annual fire detections";
   if (enabled) {
@@ -757,8 +807,6 @@ async function runScenario(event) {
 }
 
 function initializePrediction() {
-  get("archive-tab").addEventListener("click", () => setPredictionView(false));
-  get("prediction-tab").addEventListener("click", () => setPredictionView(true));
   get("forecast-mode").addEventListener("click", () => {
     predictionMode = "forecast";
     renderPredictionMode();
@@ -849,6 +897,9 @@ let archiveSelection;
 let pending;
 let selectedCell;
 let drag;
+let activeView = "archive";
+let datasetPage = 0;
+let datasetLoading = false;
 const pointers = new Map();
 
 const fullDate = (date) => dateFormat.format(new Date(date + "T00:00:00Z"));
@@ -856,6 +907,7 @@ const limit = (value, min, max) => Math.max(min, Math.min(max, value));
 const number = (value, suffix = "") => Number.isFinite(value) ? shortNumber.format(value) + suffix : "—";
 const indexFormat = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const indexValue = (value) => Number.isFinite(value) ? indexFormat.format(value) : "—";
+const datasetNumber = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
 
 async function getResponse(url, options) {
   const response = await (window.canopyFetch || window.fetch.bind(window))(url, options);
@@ -864,6 +916,76 @@ async function getResponse(url, options) {
     throw new Error(body.detail || body.error || "HTTP " + response.status);
   }
   return response;
+}
+
+function setView(view) {
+  if (view === activeView) return;
+  activeView = view;
+  const dataset = view === "dataset";
+  const forecast = view === "forecast";
+  const url = new URL(location.href);
+  url.hash = view === "archive" ? "" : view;
+  history.replaceState(null, "", url);
+  get("archive-tab").setAttribute("aria-pressed", String(view === "archive"));
+  get("prediction-tab").setAttribute("aria-pressed", String(forecast));
+  get("dataset-tab").setAttribute("aria-pressed", String(dataset));
+  get("archive-controls").hidden = view !== "archive";
+  get("prediction-controls").hidden = !forecast;
+  get("map-workspace").hidden = dataset;
+  get("dataset-panel").hidden = !dataset;
+  get("footer-model-note").hidden = dataset;
+  get("location-summary").textContent = dataset ? "Daily archive weather at 14:00 IST" : forecast
+    ? "Weather-driven wildfire susceptibility outlook" : "Historical wildfire susceptibility across the study landscape";
+  get("about-label").textContent = forecast ? "About the model" : "About this data";
+  get("about-title").textContent = get("about-label").textContent;
+  if (dataset) {
+    pauseForecast();
+    if (!datasetPage) loadDataset(1);
+  } else {
+    setPredictionView(forecast);
+  }
+}
+
+async function loadDataset(requestedPage) {
+  if (datasetLoading) return;
+  datasetLoading = true;
+  const status = get("dataset-status");
+  const retry = get("dataset-retry");
+  retry.hidden = true;
+  status.classList.remove("error");
+  status.textContent = "Loading page " + requestedPage + "…";
+  try {
+    const response = await getResponse("/api/dataset?page=" + requestedPage, { signal: AbortSignal.timeout(20000) });
+    const { page, page_size: pageSize, total, rows } = await response.json();
+    const tbody = get("dataset-rows");
+    tbody.replaceChildren(...rows.map(record => {
+      const row = document.createElement("tr");
+      const date = document.createElement("th");
+      date.scope = "row";
+      date.textContent = record.date;
+      row.append(date);
+      const values = [record.temp_c, record.rh_pct, record.wind_ms, record.wind_dir_deg,
+        record.rain_24h_mm, record.rain_7d_mm, record.fuel_moisture * 100];
+      for (const value of values) {
+        row.insertCell().textContent = Number.isFinite(value) ? datasetNumber.format(value) : "—";
+      }
+      return row;
+    }));
+    datasetPage = page;
+    const start = (page - 1) * pageSize;
+    const pageCount = Math.ceil(total / pageSize);
+    status.textContent = `Rows ${integer.format(start + 1)}–${integer.format(start + rows.length)} of ${integer.format(total)} · Page ${page} of ${pageCount}`;
+    get("dataset-table-scroll").scrollTop = 0;
+    get("dataset-previous").disabled = page === 1;
+    get("dataset-next").disabled = page === pageCount;
+  } catch (error) {
+    status.classList.add("error");
+    status.textContent = "Could not load dataset page " + requestedPage + ". " + error.message;
+    retry.onclick = () => loadDataset(requestedPage);
+    retry.hidden = false;
+  } finally {
+    datasetLoading = false;
+  }
 }
 
 function initializeArchive() {
@@ -949,7 +1071,7 @@ async function initialize() {
     updateRaster();
     resizeMap();
     get("prediction-tab").disabled = false;
-    if (location.hash === "#forecast") setPredictionView(true);
+    if (location.hash === "#forecast") setView("forecast");
     await loadFrame();
   } catch (error) {
     showMapError("Could not load the archive. " + error.message, initialize);
@@ -1157,6 +1279,7 @@ function updateRaster() {
 
 function resizeMap() {
   const bounds = canvas.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return;
   const density = window.devicePixelRatio || 1;
   view.width = bounds.width;
   view.height = bounds.height;
@@ -1520,6 +1643,12 @@ new ResizeObserver(renderSeason).observe(seasonPlot);
 
 new ResizeObserver(resizeMap).observe(canvas);
 initializePrediction();
+get("archive-tab").addEventListener("click", () => setView("archive"));
+get("prediction-tab").addEventListener("click", () => setView("forecast"));
+get("dataset-tab").addEventListener("click", () => setView("dataset"));
+get("dataset-previous").addEventListener("click", () => loadDataset(datasetPage - 1));
+get("dataset-next").addEventListener("click", () => loadDataset(datasetPage + 1));
+if (location.hash === "#dataset") setView("dataset");
 initialize();
 
 </script>

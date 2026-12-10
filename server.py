@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import mimetypes
+import re
 from collections import defaultdict
 from functools import lru_cache
 from http.client import HTTPException
@@ -27,6 +28,7 @@ DERIVED = ROOT / "data/derived"
 WEB = ROOT / "web"
 BINARY = ROOT / "build/susceptibility"
 DEFAULT_DATE = "2025-03-15"
+DATASET_PAGE_SIZE = 100
 
 
 def read_csv(path):
@@ -151,9 +153,24 @@ class Atlas:
         return {"frames": frames}
 
     def route(self, url):
-        path, query = urlsplit(url).path, parse_qs(urlsplit(url).query)
+        parts = urlsplit(url)
+        path = parts.path
         if path == "/api/catalog":
             return respond_json(200, self.catalog())
+        if path == "/api/dataset":
+            pages = parse_qs(parts.query, keep_blank_values=True).get("page", ["1"])
+            last_page = (len(self.dates) + DATASET_PAGE_SIZE - 1) // DATASET_PAGE_SIZE
+            if len(pages) != 1 or len(pages[0]) > len(str(last_page)) or not re.fullmatch(r"[1-9][0-9]*", pages[0]):
+                return respond_json(400, {"error": "Select an available dataset page."})
+            page = int(pages[0])
+            if page > last_page:
+                return respond_json(400, {"error": "Select an available dataset page."})
+            start = (page - 1) * DATASET_PAGE_SIZE
+            dates = self.dates[start:start + DATASET_PAGE_SIZE]
+            return respond_json(200, {
+                "page": page, "page_size": DATASET_PAGE_SIZE, "total": len(self.dates),
+                "rows": [dict(date=date, **self.weather[date]) for date in dates],
+            })
         if path == "/api/forecast-weather":
             try:
                 return respond_json(200, self.live_weather.get())
@@ -161,7 +178,7 @@ class Atlas:
                 logging.warning("Could not load Open-Meteo forecast", exc_info=True)
                 return respond_json(502, {"error": "Open-Meteo weather is unavailable. You can still run a custom scenario."})
         if path in ("/api/frame", "/api/scores"):
-            dates = query.get("date", [])
+            dates = parse_qs(parts.query).get("date", [])
             if len(dates) != 1 or dates[0] not in self.weather:
                 return respond_json(400, {"error": "Select an available archive date."})
             frame, pixels = self.frame(dates[0])

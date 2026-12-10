@@ -70,6 +70,9 @@ let archiveSelection;
 let pending;
 let selectedCell;
 let drag;
+let activeView = "archive";
+let datasetPage = 0;
+let datasetLoading = false;
 const pointers = new Map();
 
 const fullDate = (date) => dateFormat.format(new Date(date + "T00:00:00Z"));
@@ -77,6 +80,7 @@ const limit = (value, min, max) => Math.max(min, Math.min(max, value));
 const number = (value, suffix = "") => Number.isFinite(value) ? shortNumber.format(value) + suffix : "—";
 const indexFormat = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const indexValue = (value) => Number.isFinite(value) ? indexFormat.format(value) : "—";
+const datasetNumber = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
 
 async function getResponse(url, options) {
   const response = await (window.canopyFetch || window.fetch.bind(window))(url, options);
@@ -85,6 +89,76 @@ async function getResponse(url, options) {
     throw new Error(body.detail || body.error || "HTTP " + response.status);
   }
   return response;
+}
+
+function setView(view) {
+  if (view === activeView) return;
+  activeView = view;
+  const dataset = view === "dataset";
+  const forecast = view === "forecast";
+  const url = new URL(location.href);
+  url.hash = view === "archive" ? "" : view;
+  history.replaceState(null, "", url);
+  get("archive-tab").setAttribute("aria-pressed", String(view === "archive"));
+  get("prediction-tab").setAttribute("aria-pressed", String(forecast));
+  get("dataset-tab").setAttribute("aria-pressed", String(dataset));
+  get("archive-controls").hidden = view !== "archive";
+  get("prediction-controls").hidden = !forecast;
+  get("map-workspace").hidden = dataset;
+  get("dataset-panel").hidden = !dataset;
+  get("footer-model-note").hidden = dataset;
+  get("location-summary").textContent = dataset ? "Daily archive weather at 14:00 IST" : forecast
+    ? "Weather-driven wildfire susceptibility outlook" : "Historical wildfire susceptibility across the study landscape";
+  get("about-label").textContent = forecast ? "About the model" : "About this data";
+  get("about-title").textContent = get("about-label").textContent;
+  if (dataset) {
+    pauseForecast();
+    if (!datasetPage) loadDataset(1);
+  } else {
+    setPredictionView(forecast);
+  }
+}
+
+async function loadDataset(requestedPage) {
+  if (datasetLoading) return;
+  datasetLoading = true;
+  const status = get("dataset-status");
+  const retry = get("dataset-retry");
+  retry.hidden = true;
+  status.classList.remove("error");
+  status.textContent = "Loading page " + requestedPage + "…";
+  try {
+    const response = await getResponse("/api/dataset?page=" + requestedPage, { signal: AbortSignal.timeout(20000) });
+    const { page, page_size: pageSize, total, rows } = await response.json();
+    const tbody = get("dataset-rows");
+    tbody.replaceChildren(...rows.map(record => {
+      const row = document.createElement("tr");
+      const date = document.createElement("th");
+      date.scope = "row";
+      date.textContent = record.date;
+      row.append(date);
+      const values = [record.temp_c, record.rh_pct, record.wind_ms, record.wind_dir_deg,
+        record.rain_24h_mm, record.rain_7d_mm, record.fuel_moisture * 100];
+      for (const value of values) {
+        row.insertCell().textContent = Number.isFinite(value) ? datasetNumber.format(value) : "—";
+      }
+      return row;
+    }));
+    datasetPage = page;
+    const start = (page - 1) * pageSize;
+    const pageCount = Math.ceil(total / pageSize);
+    status.textContent = `Rows ${integer.format(start + 1)}–${integer.format(start + rows.length)} of ${integer.format(total)} · Page ${page} of ${pageCount}`;
+    get("dataset-table-scroll").scrollTop = 0;
+    get("dataset-previous").disabled = page === 1;
+    get("dataset-next").disabled = page === pageCount;
+  } catch (error) {
+    status.classList.add("error");
+    status.textContent = "Could not load dataset page " + requestedPage + ". " + error.message;
+    retry.onclick = () => loadDataset(requestedPage);
+    retry.hidden = false;
+  } finally {
+    datasetLoading = false;
+  }
 }
 
 function initializeArchive() {
@@ -170,7 +244,7 @@ async function initialize() {
     updateRaster();
     resizeMap();
     get("prediction-tab").disabled = false;
-    if (location.hash === "#forecast") setPredictionView(true);
+    if (location.hash === "#forecast") setView("forecast");
     await loadFrame();
   } catch (error) {
     showMapError("Could not load the archive. " + error.message, initialize);
@@ -378,6 +452,7 @@ function updateRaster() {
 
 function resizeMap() {
   const bounds = canvas.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return;
   const density = window.devicePixelRatio || 1;
   view.width = bounds.width;
   view.height = bounds.height;
@@ -741,4 +816,10 @@ new ResizeObserver(renderSeason).observe(seasonPlot);
 
 new ResizeObserver(resizeMap).observe(canvas);
 initializePrediction();
+get("archive-tab").addEventListener("click", () => setView("archive"));
+get("prediction-tab").addEventListener("click", () => setView("forecast"));
+get("dataset-tab").addEventListener("click", () => setView("dataset"));
+get("dataset-previous").addEventListener("click", () => loadDataset(datasetPage - 1));
+get("dataset-next").addEventListener("click", () => loadDataset(datasetPage + 1));
+if (location.hash === "#dataset") setView("dataset");
 initialize();
