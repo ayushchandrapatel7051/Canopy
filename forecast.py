@@ -38,6 +38,10 @@ def estimate_moisture(weather, model):
     return min(high, max(low, estimate))
 
 
+def number_in_range(value, low, high):
+    return type(value) in (int, float) and low <= value <= high
+
+
 def scenario_weather(inputs, model):
     if not isinstance(inputs, dict) or inputs.keys() - WEATHER_LIMITS.keys():
         raise ValueError("Send weather fields for each scenario.")
@@ -46,7 +50,7 @@ def scenario_weather(inputs, model):
         value = inputs.get(key)
         if value is None and key in ("wind_dir_deg", "fuel_moisture"):
             continue
-        if type(value) not in (int, float) or not low <= value <= high:
+        if not number_in_range(value, low, high):
             raise ValueError(f"{key} must be a number between {low} and {high}.")
         weather[key] = float(value)
     if weather["rain_7d_mm"] < weather["rain_24h_mm"]:
@@ -60,40 +64,62 @@ def scenario_weather(inputs, model):
 
 
 def forecast_frames(hourly, now):
-    current = now.astimezone(IST).replace(minute=0, second=0, microsecond=0)
+    local_now = now.astimezone(IST)
+    current = local_now.replace(minute=0, second=0, microsecond=0)
     times = hourly["time"]
+    if not isinstance(times, list):
+        raise ValueError("Hourly timestamps must be an array.")
     frames = []
     for day in DAYS:
         timestamp = current.replace(hour=VALID_HOUR) + timedelta(days=day)
         index = times.index(timestamp.strftime("%Y-%m-%dT%H:%M"))
-        if index < 167 or times[index - 167] != (timestamp - timedelta(hours=167)).strftime("%Y-%m-%dT%H:%M"):
+        start = index - 167
+        expected_times = [
+            (timestamp - timedelta(hours=offset)).strftime("%Y-%m-%dT%H:%M")
+            for offset in range(167, -1, -1)
+        ]
+        if start < 0 or times[start:index + 1] != expected_times:
             raise ValueError("Hourly weather is incomplete.")
-        rain = [sum(pair) for pair in zip(hourly["rain"][index - 167:index + 1],
-                                         hourly["showers"][index - 167:index + 1], strict=True)]
+
+        rain = []
+        for index_in_window in range(start, index + 1):
+            components = (hourly["rain"][index_in_window], hourly["showers"][index_in_window])
+            if not all(number_in_range(value, 0, WEATHER_LIMITS["rain_24h_mm"][1])
+                       for value in components):
+                raise ValueError("Hourly rainfall is incomplete.")
+            rain.append(sum(components))
+
         weather = {key: hourly[field][index] for key, field in FORECAST_FIELDS.items()}
-        if len(rain) != 168 or any(not math.isfinite(value) or value < 0 for value in rain):
-            raise ValueError("Hourly rainfall is incomplete.")
         weather.update(rain_24h_mm=round(sum(rain[-24:]), 2), rain_7d_mm=round(sum(rain), 2))
+        for key, value in weather.items():
+            if not number_in_range(value, *WEATHER_LIMITS[key]):
+                raise ValueError(f"Hourly weather has an invalid {key} value.")
+
         hours = round((timestamp - current).total_seconds() / 3600)
         frames.append(dict(day=day, hours=hours, time=timestamp.isoformat(),
-                           past=timestamp < current, weather=weather))
+                           past=timestamp < local_now, weather=weather))
     return frames
 
 
 class LiveWeather:
     def __init__(self):
         self.lock = Lock()
-        self.cached = None
+        self.hourly = None
+        self.fetched_at = None
         self.expires = 0
 
     def get(self):
         with self.lock:
-            if time.monotonic() < self.expires:
-                return self.cached
             now = datetime.now(timezone.utc)
-            with urlopen(WEATHER_URL, timeout=7) as response:
-                payload = json.loads(response.read(256_000))
-            self.cached = dict(source="Open-Meteo", fetched_at=now.isoformat(),
-                               frames=forecast_frames(payload["hourly"], now))
-            self.expires = time.monotonic() + 600
-            return self.cached
+            if (time.monotonic() < self.expires
+                    and self.fetched_at.astimezone(IST).date() == now.astimezone(IST).date()):
+                frames = forecast_frames(self.hourly, now)
+            else:
+                with urlopen(WEATHER_URL, timeout=7) as response:
+                    payload = json.loads(response.read(256_000))
+                frames = forecast_frames(payload["hourly"], now)
+                self.hourly = payload["hourly"]
+                self.fetched_at = now
+                self.expires = time.monotonic() + 600
+
+            return dict(source="Open-Meteo", fetched_at=self.fetched_at.isoformat(), frames=frames)

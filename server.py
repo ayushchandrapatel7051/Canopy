@@ -8,6 +8,7 @@ import logging
 import mimetypes
 from collections import defaultdict
 from functools import lru_cache
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import struct
@@ -156,7 +157,7 @@ class Atlas:
         if path == "/api/forecast-weather":
             try:
                 return respond_json(200, self.live_weather.get())
-            except (OSError, ValueError, IndexError, KeyError, TypeError):
+            except (OSError, HTTPException, ValueError, IndexError, KeyError, TypeError):
                 logging.warning("Could not load Open-Meteo forecast", exc_info=True)
                 return respond_json(502, {"error": "Open-Meteo weather is unavailable. You can still run a custom scenario."})
         if path in ("/api/frame", "/api/scores"):

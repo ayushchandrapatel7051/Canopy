@@ -5,6 +5,8 @@ import json
 import re
 import unittest
 from datetime import datetime, timedelta
+from http.client import IncompleteRead
+from unittest.mock import patch
 
 import numpy as np
 
@@ -49,6 +51,12 @@ class ArchiveTest(unittest.TestCase):
             self.assertEqual(self.atlas.route(path)[0], 400)
         for path in ("/data/model/fuel.u8", "/../server.py"):
             self.assertEqual(self.atlas.route(path)[0], 404)
+
+    def test_interrupted_weather_transfer_returns_gateway_error(self):
+        with patch("forecast.urlopen", side_effect=IncompleteRead(b"")), self.assertLogs(level="WARNING"):
+            status, _, body = self.atlas.route("/api/forecast-weather")
+        self.assertEqual(status, 502)
+        self.assertIn("error", json.loads(body))
 
     def test_custom_weather_changes_the_native_score_and_preserves_the_mask(self):
         wet = dict(temp_c=23, rh_pct=85, wind_ms=1, rain_24h_mm=16, rain_7d_mm=40)
