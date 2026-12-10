@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Canopy · Bandipur–Mudumalai fire susceptibility</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/prediction.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#page-title" aria-label="Canopy">Canopy</a>
+    <nav class="view-tabs" aria-label="Views">
+      <button id="archive-tab" type="button" aria-pressed="true">Archive</button>
+      <button id="prediction-tab" type="button" aria-pressed="false" disabled>Forecast</button>
+    </nav>
+    <button class="text-button about-button" type="button" id="about-button"><span id="about-label">About this data</span></button>
+  </header>
+
+  <main>
+    <section class="page-heading" aria-labelledby="page-title">
+      <h1 id="page-title">Bandipur–Mudumalai</h1>
+      <p><span class="region">Western Ghats, India</span> <span id="location-summary">Historical wildfire susceptibility across the study landscape</span></p>
+    </section>
+
+    <div class="toolbar" id="archive-controls">
+      <div class="date-controls" aria-label="Archive date controls">
+        <label class="field"><span>Year</span><select id="year" disabled></select></label>
+        <div class="field day-field"><label for="date">Date</label><div class="day-controls"><button class="icon-button" id="previous" type="button" title="Previous date" aria-label="Previous date" data-icon="left" disabled></button><select id="date" disabled></select><button class="icon-button" id="next" type="button" title="Next date" aria-label="Next date" data-icon="right" disabled></button></div></div>
+      </div>
+      <div class="status" id="frame-status" role="status"></div>
+    </div>
+    <div class="toolbar" id="prediction-controls" hidden>
+      <div class="segmented" aria-label="Forecast input">
+        <button type="button" id="forecast-mode" aria-pressed="true">Weather forecast</button>
+        <button type="button" id="scenario-mode" aria-pressed="false">Custom scenario</button>
+      </div>
+      <div class="toolbar-end"><span class="status" id="prediction-status" role="status"></span><button type="button" class="button" id="refresh-forecast" data-icon="refresh">Refresh</button></div>
+    </div>
+
+    <div class="workspace">
+      <section class="map-panel" aria-labelledby="map-heading">
+        <div class="panel-heading">
+          <h2 id="map-heading">Landscape map</h2>
+          <span id="map-subtitle">Relative susceptibility and annual fire detections</span>
+          <span id="resolution" class="mono muted"></span>
+        </div>
+        <div class="map" id="map">
+          <canvas id="landscape" tabindex="0" aria-label="Study area map. Use arrow keys to pan, plus and minus to zoom, and Enter to inspect the center."></canvas>
+          <div class="compass" aria-hidden="true"><span data-icon="north"></span>N</div>
+          <div class="map-buttons" aria-label="Map controls">
+            <button type="button" id="zoom-in" data-icon="plus" title="Zoom in" aria-label="Zoom in"></button>
+            <button type="button" id="zoom-out" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
+            <button type="button" id="map-reset" data-icon="target" title="Reset view" aria-label="Reset view"></button>
+          </div>
+          <div class="map-state" id="map-state" role="status">Loading landscape…</div>
+          <section class="map-tooltip" id="map-tooltip" aria-label="Selected grid cell" hidden><button type="button" id="dismiss-cell" data-icon="close" aria-label="Close cell details"></button><div id="cell-content"></div></section>
+          <div class="map-footer" aria-hidden="true"><div id="scale" class="scale"></div><span id="coordinates"></span></div>
+        </div>
+
+        <section class="strip season" id="season" aria-labelledby="season-heading" hidden>
+          <div class="strip-heading"><h3 id="season-heading">Fuel moisture, season</h3><output id="season-value" for="season-date" class="mono"></output></div>
+          <div class="season-chart"><canvas id="season-plot" aria-hidden="true"></canvas><input type="range" id="season-date" aria-label="Scrub the season by date" step="1"></div>
+          <div class="season-months" id="season-months" aria-hidden="true"></div>
+        </section>
+
+        <section class="strip forecast-timeline" id="forecast-timeline" aria-labelledby="timeline-heading" hidden>
+          <div class="strip-heading"><div><h3 id="timeline-heading">5-day outlook</h3><span id="timeline-description" class="muted"></span></div><button type="button" class="button" id="play-forecast"><span id="play-forecast-icon" aria-hidden="true">▶</span><span id="play-forecast-label">Play</span></button></div>
+          <div class="forecast-steps" id="forecast-steps" aria-label="Forecast days"></div>
+        </section>
+
+        <div class="layers"><span class="label">Layers</span>
+          <label><input type="checkbox" id="risk-layer" checked> Susceptibility</label>
+          <label><input type="checkbox" id="terrain-layer" checked> Hillshade</label>
+          <label id="fire-layer-control"><input type="checkbox" id="fire-layer" checked> Fire detections</label>
+        </div>
+      </section>
+
+      <aside class="rail" aria-label="Selected day details">
+        <section class="rail-section scenario-card" id="scenario-card" aria-labelledby="scenario-heading" hidden>
+          <h2 id="scenario-heading" class="label">Scenario inputs</h2>
+          <form id="scenario-form">
+            <div class="scenario-fields">
+              <label for="scenario-temp">Temperature <span>°C</span><input id="scenario-temp" name="temp_c" type="number" min="-80" max="65" step="any" required></label>
+              <label for="scenario-rh">Rel. humidity <span>%</span><input id="scenario-rh" name="rh_pct" type="number" min="0" max="100" step="any" required></label>
+              <label for="scenario-wind">Wind speed <span>m/s</span><input id="scenario-wind" name="wind_ms" type="number" min="0" max="120" step="any" required></label>
+              <label for="scenario-rain">Rain, 24 h <span>mm</span><input id="scenario-rain" name="rain_24h_mm" type="number" min="0" max="2000" step="any" required></label>
+              <label for="scenario-week">Rain, 7 d <span>mm</span><input id="scenario-week" name="rain_7d_mm" type="number" min="0" max="14000" step="any" required></label>
+              <label for="scenario-fuel">Fuel moisture <span>%</span><input id="scenario-fuel" name="fuel_moisture" type="number" min="0" max="100" step="any" placeholder="Estimate"></label>
+            </div>
+            <div class="scenario-actions"><button type="submit" class="button primary" id="run-scenario">Run scenario</button><button type="button" id="copy-archive" class="text-button">Copy archive day</button></div>
+            <p id="scenario-feedback" class="status" role="status"></p>
+          </form>
+        </section>
+
+        <section class="rail-section overview" aria-labelledby="overview-heading">
+          <div class="rail-heading"><h2 id="overview-heading" class="label">Susceptibility</h2><span id="overview-date" class="muted">Selected archive date</span></div>
+          <div class="headline"><span class="label">Mean index</span><strong id="mean-score">—</strong></div>
+          <dl class="stat-pair">
+            <div><dt>Area ≥ 70</dt><dd id="high-area">—</dd></div>
+            <div><dt>Scored cells</dt><dd id="scored-cells">—</dd></div>
+          </dl>
+          <div class="legend">
+            <div class="legend-ramp"><span class="legend-threshold" title="High-score threshold"></span></div>
+            <div class="legend-values mono"><span>0</span><span>50</span><span>70</span><span>100</span></div>
+          </div>
+          <div class="detection-summary" id="detection-summary"><span class="observed-symbol" aria-hidden="true"></span><div><strong id="fire-count">Fire detections</strong><span id="fire-period" class="muted">Observed across the selected year</span></div></div>
+          <p class="note" id="prediction-note" hidden>Relative susceptibility index. The forecast uses one weather point for the whole map.</p>
+        </section>
+
+        <section class="rail-section weather" aria-labelledby="weather-heading">
+          <div class="rail-heading"><h2 id="weather-heading" class="label">Weather inputs</h2><span id="weather-subtitle" class="muted">Selected day, 14:00 IST</span></div>
+          <dl class="readout">
+            <div><dt>Temperature</dt><dd id="temperature">—</dd></div>
+            <div><dt>Relative humidity</dt><dd id="humidity">—</dd></div>
+            <div><dt>Wind</dt><dd id="wind">—</dd></div>
+            <div><dt>Rain, 24 h</dt><dd id="rain">—</dd></div>
+            <div><dt>Rain, 7 d</dt><dd id="weekly-rain">—</dd></div>
+            <div><dt id="fuel-label">Fuel moisture</dt><dd id="fuel-moisture">—</dd></div>
+          </dl>
+        </section>
+      </aside>
+    </div>
+    <footer class="page-footer"><span>Canopy</span><span id="footer-detail">Historical wildfire analysis</span><span>Index values are relative, not fire probabilities.</span></footer>
+  </main>
+
+  <dialog id="about-dialog" aria-labelledby="about-title">
+    <div class="dialog-heading"><h2 id="about-title">About this data</h2><form method="dialog"><button class="icon-button" data-icon="close" aria-label="Close"></button></form></div>
+    <div id="about-content"><p>Canopy shows historical model estimates on a study-area grid. Fire detections are aggregated for the selected calendar year.</p></div>
+  </dialog>
+</body>
+</html>

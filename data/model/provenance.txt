@@ -1,0 +1,3 @@
+LAND COVER: REAL - ESA WorldCover 2021 v200 (10 m, CC-BY 4.0), clipped to the study area. Zanaga et al. 2022, doi:10.5281/zenodo.7254221
+ELEVATION: REAL - Copernicus DEM GLO-30 (30 m surface model, ESA/Airbus), clipped to the study area.
+WEATHER: REAL - Open-Meteo archive API, reanalysis model 'era5' at 11.700,76.600; 14:00 IST values; years 2012-2025; months (1, 2, 3, 4, 5). One point per day (the study area is about the size of one reanalysis cell).

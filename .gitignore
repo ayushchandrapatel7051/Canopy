@@ -1,0 +1,18 @@
+# Native build output
+/build/
+
+# Local Python environments and bytecode
+.venv/
+/venv/
+__pycache__/
+*.py[cod]
+
+# Test caches and coverage reports
+.pytest_cache/
+/.coverage
+/.coverage.*
+/htmlcov/
+
+# Local OS metadata
+.DS_Store
+Thumbs.db

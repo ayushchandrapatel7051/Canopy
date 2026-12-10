@@ -1,0 +1,42 @@
+{
+  "form": "clip(intercept + humidity*RH/100 + temperature*(T-25)/10 + rain_7d_gain*(1-exp(-rain_7d/rain_7d_scale_mm)) + rain_24h_gain*(1-exp(-rain_24h/rain_24h_scale_mm)), bounds)",
+  "parameters": {
+    "intercept": 0.013288141020291641,
+    "humidity": 0.154484864512866,
+    "temperature": -0.006903008964293814,
+    "rain_7d_gain": 0.2503955637599737,
+    "rain_7d_scale_mm": 48.86751689272726,
+    "rain_24h_gain": 0.054353911668156694,
+    "rain_24h_scale_mm": 59.02998014429158
+  },
+  "bounds": [
+    0.02,
+    0.4
+  ],
+  "valid_hour_ist": 14,
+  "fit_years": "2012–2018",
+  "test_years": "2022–2025",
+  "test_days": 605,
+  "test_mae_percentage_points": 0.4,
+  "test_p95_error_percentage_points": 1.73,
+  "previous_linear_mae_percentage_points": 1.48,
+  "constant_mae_percentage_points": 5.04,
+  "weather_ranges": {
+    "temp_c": [
+      19.2,
+      35.5
+    ],
+    "rh_pct": [
+      7.0,
+      97.0
+    ],
+    "rain_24h_mm": [
+      0.0,
+      77.6
+    ],
+    "rain_7d_mm": [
+      0.0,
+      189.5
+    ]
+  }
+}

@@ -1,0 +1,423 @@
+{
+  "schema_version": 1,
+  "grid": {
+    "rows": 224,
+    "cols": 330,
+    "cell_m": 100.0,
+    "x0": 657900.0,
+    "y0": 1305100.0,
+    "crs": "EPSG:32643",
+    "train_until": 2021
+  },
+  "raster": {
+    "file": "baseline.f32",
+    "dtype": "<f4",
+    "order": "C",
+    "masked_value": "NaN",
+    "quantity": "log odds for equal prior hotspot vs uniform burnable background",
+    "interpretation": "relative spatial susceptibility for recorded hotspot locations"
+  },
+  "burnable_fuel_codes": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "burnable_cells": 73488,
+  "fuel_counts": {
+    "0": 432,
+    "1": 18984,
+    "2": 184,
+    "3": 37169,
+    "4": 17151
+  },
+  "method": {
+    "terrain": "ridge-penalized conditional spatial likelihood over all burnable cells",
+    "terrain_features": [
+      "fuel_1",
+      "fuel_2",
+      "fuel_3",
+      "fuel_4",
+      "elevation_z",
+      "grade_z",
+      "elevation_z_squared",
+      "grade_z_squared"
+    ],
+    "terrain_coefficients": [
+      0.04994099998855788,
+      -0.22123698393312596,
+      0.08228058293146732,
+      0.08901540101311314,
+      1.2815649266555968,
+      -0.9785241847098567,
+      -0.4812146822972551,
+      0.23041270490185958
+    ],
+    "fuel_only_coefficients": [
+      0.01070488422745864,
+      -0.17170479724894352,
+      0.4466730487320785,
+      -0.2856731357032562
+    ],
+    "ridge": 0.01,
+    "training_backend": {
+      "gaussian_smoothing": "cpu",
+      "terrain_optimization": "cpu"
+    },
+    "density": "Gaussian smoothing of equal-weight fit-year hotspot distributions; 5% uniform mass",
+    "density_bandwidth_candidates_m": [
+      300,
+      700,
+      1500,
+      3000
+    ],
+    "density_weight_candidates": [
+      0,
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "selection_metric": "validation macro_mean_log_lift",
+    "selected_density_weight": 1,
+    "selected_density_bandwidth_m": 3000,
+    "served_fit_years": [
+      2012,
+      2021
+    ],
+    "density_only_bandwidth_m": 3000
+  },
+  "samples": {
+    "fit": {
+      "year_range": [
+        2012,
+        2018
+      ],
+      "input_rows": 339,
+      "duplicate_cell_year_rows": 1,
+      "nonburnable_cell_year_rows": 0,
+      "cell_years": 338,
+      "unique_cells": 338,
+      "cell_years_by_year": {
+        "2012": 181,
+        "2013": 1,
+        "2014": 51,
+        "2015": 15,
+        "2016": 6,
+        "2017": 81,
+        "2018": 3
+      }
+    },
+    "validation": {
+      "year_range": [
+        2019,
+        2021
+      ],
+      "input_rows": 277,
+      "duplicate_cell_year_rows": 3,
+      "nonburnable_cell_year_rows": 0,
+      "cell_years": 274,
+      "unique_cells": 274,
+      "cell_years_by_year": {
+        "2019": 253,
+        "2020": 14,
+        "2021": 7
+      }
+    },
+    "test": {
+      "year_range": [
+        2022,
+        2025
+      ],
+      "input_rows": 104,
+      "duplicate_cell_year_rows": 0,
+      "nonburnable_cell_year_rows": 0,
+      "cell_years": 104,
+      "unique_cells": 104,
+      "cell_years_by_year": {
+        "2022": 3,
+        "2023": 20,
+        "2024": 31,
+        "2025": 50
+      }
+    }
+  },
+  "validation_metrics": {
+    "pooled_auc": 0.6857453563102214,
+    "pooled_top_10_percent_capture": 0.10948905109489052,
+    "by_year": {
+      "2019": {
+        "auc": 0.6870391950200897,
+        "top_10_percent_capture": 0.09881422924901186,
+        "mean_log_lift": 0.2393916997977305
+      },
+      "2020": {
+        "auc": 0.6499710351155484,
+        "top_10_percent_capture": 0.14285714285714285,
+        "mean_log_lift": 0.07909893734188356
+      },
+      "2021": {
+        "auc": 0.7105309710428914,
+        "top_10_percent_capture": 0.42857142857142855,
+        "mean_log_lift": 0.3136236816103008
+      }
+    },
+    "macro_mean_log_lift": 0.21070477291663828
+  },
+  "test_metrics": {
+    "selected": {
+      "pooled_auc": 0.6380716003868764,
+      "pooled_top_10_percent_capture": 0.14423076923076922,
+      "by_year": {
+        "2022": {
+          "auc": 0.5607151280934756,
+          "top_10_percent_capture": 0.0,
+          "mean_log_lift": -0.3609190781911214
+        },
+        "2023": {
+          "auc": 0.6550940289571087,
+          "top_10_percent_capture": 0.05,
+          "mean_log_lift": 0.07166674844920636
+        },
+        "2024": {
+          "auc": 0.7131094038614161,
+          "top_10_percent_capture": 0.25806451612903225,
+          "mean_log_lift": 0.21527392254962074
+        },
+        "2025": {
+          "auc": 0.589380579142173,
+          "top_10_percent_capture": 0.12,
+          "mean_log_lift": -0.07916287146508694
+        }
+      },
+      "macro_mean_log_lift": -0.03828531966434531
+    },
+    "selected_fit_years_only": {
+      "pooled_auc": 0.6211229933929558,
+      "pooled_top_10_percent_capture": 0.17307692307692307,
+      "by_year": {
+        "2022": {
+          "auc": 0.5161364213658466,
+          "top_10_percent_capture": 0.0,
+          "mean_log_lift": -0.5508437325798087
+        },
+        "2023": {
+          "auc": 0.6565139886784237,
+          "top_10_percent_capture": 0.05,
+          "mean_log_lift": 0.020318231874290986
+        },
+        "2024": {
+          "auc": 0.6873215640209857,
+          "top_10_percent_capture": 0.22580645161290322,
+          "mean_log_lift": 0.1669186095660041
+        },
+        "2025": {
+          "auc": 0.5722226758110167,
+          "top_10_percent_capture": 0.2,
+          "mean_log_lift": -0.17294737255242218
+        }
+      },
+      "macro_mean_log_lift": -0.13413856592298395
+    },
+    "uniform": {
+      "pooled_auc": 0.5,
+      "pooled_top_10_percent_capture": 0.1,
+      "by_year": {
+        "2022": {
+          "auc": 0.5,
+          "top_10_percent_capture": 0.10000000000000002,
+          "mean_log_lift": 0.0
+        },
+        "2023": {
+          "auc": 0.5,
+          "top_10_percent_capture": 0.10000000000000002,
+          "mean_log_lift": 0.0
+        },
+        "2024": {
+          "auc": 0.5,
+          "top_10_percent_capture": 0.10000000000000003,
+          "mean_log_lift": 0.0
+        },
+        "2025": {
+          "auc": 0.5,
+          "top_10_percent_capture": 0.09999999999999998,
+          "mean_log_lift": 0.0
+        }
+      },
+      "macro_mean_log_lift": 0.0
+    },
+    "fuel_only": {
+      "pooled_auc": 0.48572837375856237,
+      "pooled_top_10_percent_capture": 0.07604351848210979,
+      "by_year": {
+        "2022": {
+          "auc": 0.3650527977356847,
+          "top_10_percent_capture": 0.0,
+          "mean_log_lift": -0.19565791573460087
+        },
+        "2023": {
+          "auc": 0.4357306635096886,
+          "top_10_percent_capture": 0.04942828701337136,
+          "mean_log_lift": -0.11630367660151711
+        },
+        "2024": {
+          "auc": 0.5831926476475421,
+          "top_10_percent_capture": 0.12117902622632974,
+          "mean_log_lift": 0.05242721606302374
+        },
+        "2025": {
+          "auc": 0.45254014260831693,
+          "top_10_percent_capture": 0.06326820737711535,
+          "mean_log_lift": -0.09764102588342222
+        }
+      },
+      "macro_mean_log_lift": -0.08929385053912911
+    },
+    "fuel_and_terrain": {
+      "pooled_auc": 0.5146173786615083,
+      "pooled_top_10_percent_capture": 0.09615384615384616,
+      "by_year": {
+        "2022": {
+          "auc": 0.539632320923144,
+          "top_10_percent_capture": 0.0,
+          "mean_log_lift": -0.17531773386550709
+        },
+        "2023": {
+          "auc": 0.5835156760287393,
+          "top_10_percent_capture": 0.1,
+          "mean_log_lift": -0.02023651138800208
+        },
+        "2024": {
+          "auc": 0.49571292745622725,
+          "top_10_percent_capture": 0.06451612903225806,
+          "mean_log_lift": -0.24718848988265332
+        },
+        "2025": {
+          "auc": 0.49727792292619205,
+          "top_10_percent_capture": 0.12,
+          "mean_log_lift": -0.5886097746258622
+        }
+      },
+      "macro_mean_log_lift": -0.25783812744050616
+    },
+    "fit_density_only": {
+      "pooled_auc": 0.6211229933929558,
+      "pooled_top_10_percent_capture": 0.17307692307692307,
+      "by_year": {
+        "2022": {
+          "auc": 0.5161364213658466,
+          "top_10_percent_capture": 0.0,
+          "mean_log_lift": -0.5508437325798087
+        },
+        "2023": {
+          "auc": 0.6565139886784237,
+          "top_10_percent_capture": 0.05,
+          "mean_log_lift": 0.020318231874290986
+        },
+        "2024": {
+          "auc": 0.6873215640209857,
+          "top_10_percent_capture": 0.22580645161290322,
+          "mean_log_lift": 0.1669186095660041
+        },
+        "2025": {
+          "auc": 0.5722226758110167,
+          "top_10_percent_capture": 0.2,
+          "mean_log_lift": -0.17294737255242218
+        }
+      },
+      "macro_mean_log_lift": -0.13413856592298395
+    },
+    "native_slope_adjusted": {
+      "pooled_auc": 0.6438379787804183,
+      "pooled_top_10_percent_capture": 0.18269230769230768,
+      "by_year": {
+        "2022": {
+          "auc": 0.5453520756223238,
+          "top_10_percent_capture": 0.0
+        },
+        "2023": {
+          "auc": 0.6626517254517743,
+          "top_10_percent_capture": 0.05
+        },
+        "2024": {
+          "auc": 0.7324507226986368,
+          "top_10_percent_capture": 0.45161290322580644
+        },
+        "2025": {
+          "auc": 0.5872817330720661,
+          "top_10_percent_capture": 0.08
+        }
+      }
+    }
+  },
+  "native_test_evaluation": {
+    "backend": "cpu",
+    "scorer": "native/score.hpp via native/main.cpp",
+    "score_header_sha256": "11a1db0774b2c8a572381d7bfe1dbe5083dbdd0f4a322ed9a0e325faf7fb311d",
+    "weather": "spatially constant neutral values for all held-out observations",
+    "temporal_skill_evaluated": false,
+    "limitation": "Hotspot dates are only known to the year, so daily weather effects were not evaluated."
+  },
+  "test_unseen_cells": {
+    "definition": "held-out cell-years whose cells have no fit or validation hotspot",
+    "cell_years": 104,
+    "selected_metrics": {
+      "pooled_auc": 0.6380716003868764,
+      "pooled_top_10_percent_capture": 0.14423076923076922,
+      "by_year": {
+        "2022": {
+          "auc": 0.5607151280934756,
+          "top_10_percent_capture": 0.0,
+          "mean_log_lift": -0.3609190781911214
+        },
+        "2023": {
+          "auc": 0.6550940289571087,
+          "top_10_percent_capture": 0.05,
+          "mean_log_lift": 0.07166674844920636
+        },
+        "2024": {
+          "auc": 0.7131094038614161,
+          "top_10_percent_capture": 0.25806451612903225,
+          "mean_log_lift": 0.21527392254962074
+        },
+        "2025": {
+          "auc": 0.589380579142173,
+          "top_10_percent_capture": 0.12,
+          "mean_log_lift": -0.07916287146508694
+        }
+      },
+      "macro_mean_log_lift": -0.03828531966434531
+    }
+  },
+  "metric_definitions": {
+    "auc": "probability a hotspot cell outranks a uniformly drawn burnable cell; ties count half",
+    "top_10_percent_capture": "fraction of cell-years in highest-ranked 10% of burnable area, with fractional credit at cutoff ties",
+    "mean_log_lift": "mean log of hotspot spatial density divided by uniform burnable spatial density",
+    "macro": "equal weight per year",
+    "pooled": "equal weight per observed cell-year"
+  },
+  "provenance": {
+    "source_sha256": {
+      "grid.json": "25d36c51e3222caeaa4b985c32bbfe8fb1a50561ed9f240c3710c48e444ee97c",
+      "fuel.u8": "7aebe80fa471f1cb0c8a00df75ba78ebc7597b5132a27f74fe9d8b7403121f8c",
+      "elev.f32": "148cd43ee113a908d9a559b04acbe7c1179c9c511f921e3f2fa47d7ffd011e83",
+      "provenance.txt": "4e04e13ab114c9e5529379c56e63314c63cf2e1fd23c00194b1faf3baf6b9d24",
+      "hotspots_fit.csv": "bb018869a663d82662457bd66ad9fabc51962d8a145e5dbd84f7aaebbd5d3744",
+      "hotspots_val.csv": "7cb34f42796082bc58ab3b08ff7cb58c6f51a71553e05d12df0f89eef82ad059",
+      "hotspots_test.csv": "1bc01a79a4e3b5adbeeddfac4209a347ef7da99b8b34500da6f726be08f78bfb"
+    },
+    "baseline_sha256": "a9fda3cd3c7ab89d461e55cc44931d5cd2b300b34de6827e3435ae14752a4ac2",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "land_cover": "ESA WorldCover 2021 v200",
+    "elevation": "Copernicus DEM GLO-30",
+    "hotspot_resolution": "year only; sensor, temporal coverage within years and observation effort unspecified",
+    "notes": [
+      "Fuel and elevation align directly to zero-based CSV row and column indices.",
+      "Fuel code 0 is treated as nonburnable; supplied files lack a definitive fuel legend or affine transform.",
+      "2021 land cover is reused for all years and may differ from land cover during earlier events.",
+      "Uniform background is burnable area, not confirmed absence; detection effort and repeated areas can affect metrics.",
+      "This retrospective ranking evaluates reported hotspot locations, with no absolute probability or daily timing."
+    ]
+  }
+}
