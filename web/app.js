@@ -186,7 +186,7 @@ async function loadFrame() {
   const status = get("frame-status");
   status.classList.remove("error");
   status.textContent = "Loading " + fullDate(date) + "…";
-  get("map-state").textContent = frame ? "" : "Loading selected day…";
+  if (!predictionView) get("map-state").textContent = frame ? "" : "Loading selected day…";
   updateNavigation();
   try {
     const result = await getResponse("/api/frame?date=" + encodeURIComponent(date), { signal: request.signal }).then((response) => response.json());
@@ -201,7 +201,7 @@ async function loadFrame() {
     if (request.signal.aborted) return;
     status.classList.add("error");
     status.textContent = archiveSelection ? "Showing " + fullDate(archiveSelection.result.date) : "Selected day unavailable";
-    showMapError("Could not load " + fullDate(date) + ". " + error.message, loadFrame);
+    if (!predictionView) showMapError("Could not load " + fullDate(date) + ". " + error.message, loadFrame);
   }
 }
 

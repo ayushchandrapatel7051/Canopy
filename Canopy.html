@@ -448,8 +448,8 @@ let predictionMode = "forecast";
 let forecastResult;
 let scenarioResult;
 let forecastIndex = 0;
-let forecastLoading = false;
-let startupForecast;
+let pendingForecast;
+let forecastError = false;
 let forecastMessage = "";
 let playTimer;
 
@@ -493,7 +493,7 @@ function setPredictionView(enabled) {
   get("map-subtitle").textContent = enabled ? "Weather-adjusted susceptibility · 0–100" : "Relative susceptibility and annual fire detections";
   if (enabled) {
     renderPredictionMode();
-    if (predictionMode === "forecast") startupForecast ||= startForecast();
+    if (predictionMode === "forecast" && !forecastResult && !forecastError) requestForecast();
   } else {
     get("scenario-card").hidden = true;
     get("forecast-timeline").hidden = true;
@@ -525,7 +525,10 @@ function renderPredictionMode() {
     get("prediction-status").textContent = forecastMessage;
     get("weather-subtitle").textContent = "Forecast day, 14:00 IST";
     if (forecastResult) showForecastStep(forecastIndex, false);
-    else clearPredictionFrame("Preparing forecast…");
+    else if (forecastError) {
+      clearPredictionFrame("");
+      showMapError("Could not score the example.", requestForecast);
+    } else clearPredictionFrame("Preparing forecast…");
   } else {
     get("prediction-status").textContent = "Custom weather · " + (scenarioResult ? backendLabel(scenarioResult.backend) + " model" : "Ready to score");
     get("weather-subtitle").textContent = "Inputs from the last scenario run";
@@ -534,31 +537,35 @@ function renderPredictionMode() {
   }
 }
 
+function requestForecast() {
+  if (pendingForecast) return pendingForecast;
+  forecastError = false;
+  forecastMessage = window.canopyFetch ? "Scoring example weather…" : "Fetching weather for Bandipur–Mudumalai…";
+  const refresh = get("refresh-forecast");
+  refresh.disabled = true;
+  if (forecastVisible()) renderPredictionMode();
+  pendingForecast = startForecast().finally(() => {
+    pendingForecast = undefined;
+    refresh.disabled = false;
+    if (forecastVisible()) renderPredictionMode();
+  });
+  return pendingForecast;
+}
+
 async function startForecast() {
   if (!window.canopyFetch) await loadLiveForecast();
   if (forecastResult) return;
   try {
     const steps = await scorePrediction(predictionExample);
-    if (forecastResult?.kind === "live") return;
     setForecast(steps, "example");
     forecastMessage = window.canopyFetch ? "Example weather · Start the server for live weather" : "Live weather unavailable · Showing example";
-    if (forecastVisible()) renderPredictionMode();
   } catch (error) {
+    forecastError = true;
     forecastMessage = error.message;
-    if (forecastVisible()) {
-      get("prediction-status").textContent = forecastMessage;
-      showMapError("Could not score the example.", () => { startupForecast = startForecast(); });
-    }
   }
 }
 
 async function loadLiveForecast() {
-  if (forecastLoading) return;
-  forecastLoading = true;
-  const refresh = get("refresh-forecast");
-  refresh.disabled = true;
-  forecastMessage = "Fetching weather for Bandipur–Mudumalai…";
-  if (forecastVisible()) get("prediction-status").textContent = forecastMessage;
   try {
     const signal = AbortSignal.timeout(20000);
     const source = await getResponse("/api/forecast-weather", { signal }).then(response => response.json());
@@ -569,10 +576,7 @@ async function loadLiveForecast() {
     if (forecastResult?.kind === "live") forecastMessage = "Refresh unavailable · Showing last forecast";
     else if (forecastResult) forecastMessage = "Live weather unavailable · Showing example";
     else forecastMessage = "Live weather unavailable · Loading example…";
-  } finally {
-    forecastLoading = false;
-    refresh.disabled = false;
-    if (forecastVisible()) renderPredictionMode();
+    if (!forecastResult && forecastVisible()) get("prediction-status").textContent = forecastMessage;
   }
 }
 
@@ -648,8 +652,7 @@ function playForecast() {
   }, 840);
 }
 
-function seedScenario(includeMoisture = false) {
-  const initial = archiveSelection?.result.weather || predictionExample[0].weather;
+function seedScenario(initial, includeMoisture = false) {
   for (const field of get("scenario-form").querySelectorAll("input")) {
     field.value = field.name === "fuel_moisture"
       ? (includeMoisture && initial.fuel_moisture != null ? (initial.fuel_moisture * 100).toFixed(2) : "")
@@ -657,10 +660,36 @@ function seedScenario(includeMoisture = false) {
   }
 }
 
+async function copyArchiveWeather() {
+  const date = get("date").value;
+  const copy = get("copy-archive");
+  const submit = get("run-scenario");
+  const feedback = get("scenario-feedback");
+  copy.disabled = true;
+  submit.disabled = true;
+  feedback.classList.remove("error");
+  feedback.textContent = "Loading archive weather…";
+  try {
+    const result = archiveSelection?.result.date === date ? archiveSelection.result :
+      await getResponse("/api/frame?date=" + encodeURIComponent(date), { signal: AbortSignal.timeout(20000) })
+        .then(response => response.json());
+    seedScenario(result.weather, true);
+    feedback.textContent = "Weather copied from " + fullDate(date) + ".";
+  } catch (error) {
+    feedback.classList.add("error");
+    feedback.textContent = "Could not copy weather for " + fullDate(date) + ". " + error.message;
+  } finally {
+    copy.disabled = false;
+    submit.disabled = false;
+  }
+}
+
 async function runScenario(event) {
   event.preventDefault();
   const form = get("scenario-form");
   const submit = get("run-scenario");
+  if (submit.disabled) return;
+  const copy = get("copy-archive");
   const feedback = get("scenario-feedback");
   const fields = Object.fromEntries([...new FormData(form)].filter(([, value]) => value !== "")
     .map(([key, value]) => [key, Number(value) / (key === "fuel_moisture" ? 100 : 1)]));
@@ -671,6 +700,7 @@ async function runScenario(event) {
     return;
   }
   submit.disabled = true;
+  copy.disabled = true;
   feedback.textContent = "Scoring scenario…";
   try {
     [scenarioResult] = await scorePrediction([{ weather: fields }], AbortSignal.timeout(20000));
@@ -684,6 +714,7 @@ async function runScenario(event) {
     feedback.textContent = error.message;
   } finally {
     submit.disabled = false;
+    copy.disabled = false;
   }
 }
 
@@ -693,20 +724,17 @@ function initializePrediction() {
   get("forecast-mode").addEventListener("click", () => {
     predictionMode = "forecast";
     renderPredictionMode();
-    startupForecast ||= startForecast();
+    if (!forecastResult && !forecastError) requestForecast();
   });
   get("scenario-mode").addEventListener("click", () => {
     predictionMode = "scenario";
     pauseForecast();
-    if (get("scenario-temp").value === "") seedScenario();
+    if (get("scenario-temp").value === "") seedScenario(archiveSelection?.result.weather || predictionExample[0].weather);
     renderPredictionMode();
   });
   get("scenario-form").addEventListener("submit", runScenario);
-  get("copy-archive").addEventListener("click", () => seedScenario(true));
-  get("refresh-forecast").addEventListener("click", async () => {
-    await loadLiveForecast();
-    if (!forecastResult && !startupForecast) startupForecast = startForecast();
-  });
+  get("copy-archive").addEventListener("click", copyArchiveWeather);
+  get("refresh-forecast").addEventListener("click", requestForecast);
   get("play-forecast").addEventListener("click", playForecast);
   document.addEventListener("visibilitychange", () => { if (document.hidden) pauseForecast(); });
 }
@@ -899,7 +927,7 @@ async function loadFrame() {
   const status = get("frame-status");
   status.classList.remove("error");
   status.textContent = "Loading " + fullDate(date) + "…";
-  get("map-state").textContent = frame ? "" : "Loading selected day…";
+  if (!predictionView) get("map-state").textContent = frame ? "" : "Loading selected day…";
   updateNavigation();
   try {
     const result = await getResponse("/api/frame?date=" + encodeURIComponent(date), { signal: request.signal }).then((response) => response.json());
@@ -914,7 +942,7 @@ async function loadFrame() {
     if (request.signal.aborted) return;
     status.classList.add("error");
     status.textContent = archiveSelection ? "Showing " + fullDate(archiveSelection.result.date) : "Selected day unavailable";
-    showMapError("Could not load " + fullDate(date) + ". " + error.message, loadFrame);
+    if (!predictionView) showMapError("Could not load " + fullDate(date) + ". " + error.message, loadFrame);
   }
 }
 
