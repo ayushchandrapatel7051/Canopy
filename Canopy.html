@@ -366,6 +366,33 @@ function floatsFromBase64(text) {
   return Float32Array.from({ length: bytes.length / 4 }, (_, i) => view.getFloat32(i * 4, true));
 }
 
+// Keep these request limits aligned with forecast.py.
+const offlineMaxFrames = 7;
+const offlineWeatherLimits = {
+  temp_c: [-80, 65], rh_pct: [0, 100], wind_ms: [0, 120], wind_dir_deg: [0, 360],
+  rain_24h_mm: [0, 2000], rain_7d_mm: [0, 14000], fuel_moisture: [0, 1],
+};
+
+function validateOfflineWeather(inputs) {
+  if (!inputs || typeof inputs !== "object" || Array.isArray(inputs)
+      || Object.keys(inputs).some(key => !Object.hasOwn(offlineWeatherLimits, key))) {
+    throw new Error("Send weather fields for each scenario.");
+  }
+  const weather = {};
+  for (const [key, [low, high]] of Object.entries(offlineWeatherLimits)) {
+    const value = inputs[key];
+    if (value == null && (key === "wind_dir_deg" || key === "fuel_moisture")) continue;
+    if (!Number.isFinite(value) || value < low || value > high) {
+      throw new Error(`${key} must be a number between ${low} and ${high}.`);
+    }
+    weather[key] = value;
+  }
+  if (weather.rain_7d_mm < weather.rain_24h_mm) {
+    throw new Error("7-day rainfall must include the last 24 hours.");
+  }
+  return weather;
+}
+
 function predictOffline(data, inputs) {
   data.offlineBaseline ||= floatsFromBase64(data.baseline);
   data.offlineSlope ||= floatsFromBase64(data.slope);
@@ -406,7 +433,18 @@ window.canopyFetch = async function(path, options = {}) {
   const url = new URL(path, "https://atlas.invalid");
   if (url.pathname === "/api/catalog") return Response.json(data.catalog);
   if (url.pathname === "/api/predict") {
-    return Response.json({ frames: JSON.parse(options.body).weather.map(inputs => predictOffline(data, inputs)) });
+    let scenarios;
+    try {
+      const { weather } = JSON.parse(options.body) ?? {};
+      if (!Array.isArray(weather) || weather.length < 1 || weather.length > offlineMaxFrames) {
+        throw new Error(`Send between 1 and ${offlineMaxFrames} weather frames.`);
+      }
+      scenarios = weather.map(validateOfflineWeather);
+    } catch (error) {
+      const message = error instanceof SyntaxError ? "Send a valid JSON request." : error.message;
+      return Response.json({ error: message }, { status: 400 });
+    }
+    return Response.json({ frames: scenarios.map(inputs => predictOffline(data, inputs)) });
   }
   if (url.pathname === "/api/terrain/elevation") return new Response(fromBase64(data.elevation));
   if (url.pathname === "/api/terrain/fuel") return new Response(fromBase64(data.fuel));
